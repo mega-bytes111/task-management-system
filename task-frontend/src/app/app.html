@@ -1,0 +1,243 @@
+@if (!loggedInUser) {
+  <!-- Login / Signup -->
+  <div class="auth-card">
+    <h1>{{ isSignup ? 'Create account' : 'Login' }}</h1>
+
+    <form (ngSubmit)="submit()">
+      <label for="username">Username:</label>
+      <input
+        id="username"
+        name="username"
+        type="text"
+        [(ngModel)]="username"
+        autocomplete="username"
+        required
+      >
+
+      @if (isSignup) {
+        <label for="email">Email:</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          [(ngModel)]="email"
+          autocomplete="email"
+          required
+        >
+      }
+
+      <label for="password">Password:</label>
+      <input
+        id="password"
+        name="password"
+        type="password"
+        [(ngModel)]="password"
+        [attr.autocomplete]="isSignup ? 'new-password' : 'current-password'"
+        required
+      >
+
+      @if (isSignup) {
+        <label for="confirmPassword">Confirm password:</label>
+        <input
+          id="confirmPassword"
+          name="confirmPassword"
+          type="password"
+          [(ngModel)]="confirmPassword"
+          autocomplete="new-password"
+          required
+        >
+      }
+
+      <button type="submit" [disabled]="!csrfReady || loading">
+        {{ loading ? 'Please wait...' : (isSignup ? 'Create Account' : 'Login') }}
+      </button>
+    </form>
+
+    @if (error) {
+      <p class="error" role="alert">{{ error }}</p>
+    }
+
+    <p>
+      {{ isSignup ? 'Already have an account?' : 'New user?' }}
+      <button type="button" class="link-button" (click)="switchPage()">
+        {{ isSignup ? 'Log in' : 'Create an account' }}
+      </button>
+    </p>
+  </div>
+} @else {
+  @if (router.url === '/assistant') {
+    <!-- Separate assistant page -->
+    <router-outlet></router-outlet>
+  } @else {
+    <!-- Task Dashboard -->
+    <main class="container">
+      <h1 class="dashboard-title">Task Management System</h1>
+
+      <div class="card welcome-card">
+        <p class="welcome-text">
+          Welcome, <strong>{{ loggedInUser }}</strong>!
+        </p>
+
+        <div class="welcome-actions">
+          <a class="assistant-link" routerLink="/assistant">
+            ✨ Open AI Assistant
+          </a>
+
+          <button
+            type="button"
+            (click)="toggleNotificationHistory()"
+            [attr.aria-expanded]="showNotifications"
+            aria-controls="notification-history"
+          >
+            🔔 Notifications ({{ unreadCount }} unread)
+          </button>
+
+          <button type="button" class="delete" (click)="logout()">
+            Logout
+          </button>
+        </div>
+      </div>
+
+      <!-- Saved notification history -->
+      @if (showNotifications) {
+        <section
+          id="notification-history"
+          class="card"
+          aria-labelledby="notification-history-title"
+        >
+          <h2 id="notification-history-title">Notification History</h2>
+
+          @if (notificationsLoading) {
+            <p role="status">Notifications loading...</p>
+          }
+
+          @if (notificationsError) {
+            <p class="error" role="alert">{{ notificationsError }}</p>
+          }
+
+          @if (!notificationsLoading) {
+            @for (item of notifications; track item.id) {
+              <div class="notification-item">
+                <p>
+                  <strong>{{ item.is_read ? 'Read' : 'New' }}</strong>
+                  — {{ item.message }}
+                </p>
+
+                <p>{{ formatNotificationDate(item.created_at) }}</p>
+
+                @if (!item.is_read) {
+                  <button type="button" (click)="markNotificationRead(item)">
+                    Mark as read
+                  </button>
+                }
+              </div>
+            } @empty {
+              @if (!notificationsError) {
+                <p>Abhi koi notification nahi hai.</p>
+              }
+            }
+          }
+        </section>
+      }
+
+      <div class="card">
+        <h2>Add New Task</h2>
+
+        <form (ngSubmit)="addTask()">
+          <label for="taskTitle">Title:</label>
+          <input
+            id="taskTitle"
+            name="taskTitle"
+            type="text"
+            [(ngModel)]="taskTitle"
+            maxlength="200"
+            required
+          >
+
+          <label for="taskDescription">Description:</label>
+          <textarea
+            id="taskDescription"
+            name="taskDescription"
+            [(ngModel)]="taskDescription"
+          ></textarea>
+
+          <button type="submit" [disabled]="taskLoading">
+            {{ taskLoading ? 'Adding...' : 'Add Task' }}
+          </button>
+        </form>
+      </div>
+
+      @if (taskError) {
+        <p class="error" role="alert">{{ taskError }}</p>
+      }
+
+      <!-- Live WebSocket notification -->
+      @if (notification) {
+        <div class="card notification">
+          <p role="status">{{ notification }}</p>
+
+          <button type="button" (click)="refreshTasks()">
+            Refresh Tasks
+          </button>
+        </div>
+      }
+
+      <!-- Task List -->
+      <div class="card">
+        <h2>My Tasks</h2>
+
+        @for (task of tasks; track task.id) {
+          <div class="task" [class.completed]="task.is_completed">
+            <h3>{{ task.title }}</h3>
+
+            @if (task.description) {
+              <p>{{ task.description }}</p>
+            }
+
+            <div class="task-details">
+              <p>
+                <strong>Assigned by:</strong>
+                {{ task.assigned_by_label || 'Not recorded' }}
+              </p>
+
+              <p>
+                <strong>Deadline:</strong>
+                {{ task.deadline || 'Not set' }}
+              </p>
+            </div>
+
+            <p class="status">
+              Status: {{ task.is_completed ? '✅ Completed' : '⏳ Pending' }}
+            </p>
+
+            <div class="actions">
+              <button type="button" (click)="toggleTask(task)">
+                {{ task.is_completed ? 'Mark Pending' : 'Mark Complete' }}
+              </button>
+
+              <button
+                type="button"
+                class="delete"
+                (click)="deleteTask(task)"
+              >
+                Delete
+              </button>
+
+              <button type="button" (click)="checkPriority(task)">
+                Check Priority
+              </button>
+            </div>
+
+            @if (priorityResults[task.id]) {
+              <p class="priority-result" role="status">
+                {{ priorityResults[task.id] }}
+              </p>
+            }
+          </div>
+        } @empty {
+          <p>There are currently no tasks available. Add your first task!</p>
+        }
+      </div>
+    </main>
+  }
+}

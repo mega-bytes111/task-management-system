@@ -1,0 +1,43 @@
+Browser par Angular app open
+        ↓
+App component initialize
+        ↓
+ngOnInit()
+        ↓
+GET /api/csrf/
+        ↓ success
+csrfReady = true
+        ↓
+checkSession()
+        ↓
+GET /api/session/
+        ↓
+Django session check
+        ↓
+authenticated + username?
+    ├── Yes
+    │    ├── loggedInUser set
+    │    ├── tasks load
+    │    ├── WebSocket connect
+    │    └── saved notifications load
+    │
+    └── No
+         └── loggedInUser empty rehta hai
+
+
+
+
+
+Task created or updated
+       ↓
+SQLite task saved
+       ↓
+GraphSyncEvent created
+       ↓
+Worker reads event
+       ↓
+Worker checks current SQLite state
+       ↓
+Neo4j node/relationship updated
+       ↓
+Event removed after success
